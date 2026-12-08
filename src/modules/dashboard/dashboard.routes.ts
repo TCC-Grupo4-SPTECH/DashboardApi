@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { getQueryFilters, filterDataset } from '../../shared/http/query-filter.js';
 import { DashboardService } from './dashboard.service.js';
+import { ALLOWED_RADII_KM, DeforestationAnalysisService } from '../analysis/deforestation-analysis.service.js';
+import { DeforestationDataError } from '../analysis/deforestation-data.js';
 import { DeforestationService, DeforestationServiceError } from './deforestation.service.js';
 import {
   WeatherService,
@@ -11,6 +13,7 @@ import {
 const service = new DashboardService();
 const deforestationService = new DeforestationService();
 const weatherService = new WeatherService();
+const deforestationAnalysisService = new DeforestationAnalysisService();
 
 export const dashboardRouter = Router();
 
@@ -21,6 +24,28 @@ dashboardRouter.get('/map/deforestation', async (_request, response) => {
     response.status(200).json({ data: await deforestationService.getMapUrl() });
   } catch (error) {
     if (error instanceof DeforestationServiceError) {
+      response.status(error.statusCode).json({ error: error.message });
+      return;
+    }
+
+    throw error;
+  }
+});
+
+dashboardRouter.get('/analysis/deforestation', async (request, response) => {
+  const rawRadius = request.query.radiusKm;
+  const radiusKm = rawRadius === undefined ? 5 : typeof rawRadius === 'string' ? Number(rawRadius) : Number.NaN;
+
+  if (!(ALLOWED_RADII_KM as readonly number[]).includes(radiusKm)) {
+    response.status(400).json({ error: `O filtro 'radiusKm' deve ser um destes valores: ${ALLOWED_RADII_KM.join(', ')}.` });
+    return;
+  }
+
+  try {
+    response.set('Cache-Control', 'private, max-age=300');
+    response.status(200).json({ data: await deforestationAnalysisService.getAnalysis(radiusKm) });
+  } catch (error) {
+    if (error instanceof DeforestationDataError) {
       response.status(error.statusCode).json({ error: error.message });
       return;
     }
