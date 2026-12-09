@@ -4,6 +4,7 @@ import { DashboardService } from './dashboard.service.js';
 import { ALLOWED_RADII_KM, DeforestationAnalysisService } from '../analysis/deforestation-analysis.service.js';
 import { DeforestationDataError } from '../analysis/deforestation-data.js';
 import { DeforestationService, DeforestationServiceError } from './deforestation.service.js';
+import { FIRE_ALLOWED_RADII_KM, FireAnalysisService, FireDataError } from '../analysis/fire-analysis.service.js';
 import {
   WeatherService,
   WeatherServiceError,
@@ -14,6 +15,7 @@ const service = new DashboardService();
 const deforestationService = new DeforestationService();
 const weatherService = new WeatherService();
 const deforestationAnalysisService = new DeforestationAnalysisService();
+const fireAnalysisService = new FireAnalysisService();
 
 export const dashboardRouter = Router();
 
@@ -50,6 +52,33 @@ dashboardRouter.get('/analysis/deforestation', async (request, response) => {
       return;
     }
 
+    throw error;
+  }
+});
+
+dashboardRouter.get('/analysis/fire', async (request, response) => {
+  const rawYear = request.query.year;
+  const rawRadius = request.query.radiusKm;
+  const year = typeof rawYear === 'string' && /^\d{4}$/.test(rawYear) ? Number(rawYear) : new Date().getFullYear();
+  const radiusKm = rawRadius === undefined ? 10 : typeof rawRadius === 'string' ? Number(rawRadius) : Number.NaN;
+
+  if (rawYear !== undefined && (typeof rawYear !== 'string' || !/^\d{4}$/.test(rawYear))) {
+    response.status(400).json({ error: "O filtro 'year' deve conter um ano de quatro dígitos." });
+    return;
+  }
+  if (!(FIRE_ALLOWED_RADII_KM as readonly number[]).includes(radiusKm)) {
+    response.status(400).json({ error: `O filtro 'radiusKm' deve ser um destes valores: ${FIRE_ALLOWED_RADII_KM.join(', ')}.` });
+    return;
+  }
+
+  try {
+    response.set('Cache-Control', 'private, max-age=300');
+    response.status(200).json({ data: await fireAnalysisService.getAnalysis(year, radiusKm) });
+  } catch (error) {
+    if (error instanceof FireDataError) {
+      response.status(error.statusCode).json({ error: error.message });
+      return;
+    }
     throw error;
   }
 });

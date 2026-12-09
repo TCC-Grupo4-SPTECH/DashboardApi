@@ -49,7 +49,9 @@ export const env = {
     region: optionalString('AWS_REGION'),
     s3Bucket: optionalString('AWS_S3_BUCKET'),
     deforestationKey: optionalString('DASHBOARD_DEFORESTATION_S3_KEY')
-      ?? 'dashboard/map/desmatamento_pantanal.geojson',
+      ?? 'dashboard/analysis/desmatamento_pantanal_simplificado.geojson',
+    fireKey: optionalString('DASHBOARD_FIRE_S3_KEY')
+      ?? 'dashboard/queimadas/hist/foco_2025.csv',
   },
   mysql: {
     host: optionalString('MYSQL_HOST'),
